@@ -29,14 +29,18 @@ static bool on_main(void) { return getpid() == (pid_t)syscall(SYS_gettid); }
 
 // ---- Windows ----
 
-static uint64_t id_of(const zlx_win *w) { return (uint64_t)w->generation << 32 | (uint64_t)(w - zlx_wins); }
+uint64_t zlx_id_of(const zlx_win *w) { return (uint64_t)w->generation << 32 | (uint64_t)(w - zlx_wins); }
 
-static zlx_win *win_at(uint64_t id) {
+// Also a window of the host contract, for what only asks of it or tells the compositor a wish.
+static zlx_win *any_at(uint64_t id) {
     uint32_t slot = (uint32_t)id;
     if (slot >= ZLX_WINDOWS || !on_main()) return NULL;
     zlx_win *w = &zlx_wins[slot];
-    return w->used && !w->hosted && w->generation == (uint32_t)(id >> 32) ? w : NULL;
+    return w->used && w->generation == (uint32_t)(id >> 32) ? w : NULL;
 }
+
+// The life, the look and the input of a hosted window are with zh_*.
+static zlx_win *win_at(uint64_t id) { zlx_win *w = any_at(id); return w && !w->hosted ? w : NULL; }
 
 static uint32_t points(float v) { return v >= 1.0f && v < 32768.0f ? (uint32_t)(v + 0.5f) : 0u; }
 
@@ -67,7 +71,7 @@ int32_t zui_lx_win_open(const float *size, size_t sizes_len, const uint32_t *wor
     w->scripted = o->automation != 0u;
     w->frames = true;
     if (o->initial == INITIAL_MINIMIZED) REQ(w->toplevel, xdg_toplevel_set_minimized);
-    *out_id = id_of(w);
+    *out_id = zlx_id_of(w);
     *out_surface = (uint64_t)(uintptr_t)w->surface;
     return WIN_OK;
 }
@@ -115,7 +119,7 @@ void zui_lx_win_apply(uint64_t id, const float *size, size_t sizes_len, const ui
 // `out`: width and height in pixels, the flags of `DesktopWinState`, the display, 1 when it can be seen. `size`: width, height and scale. 0 for no such window.
 int32_t zui_lx_win_facts(uint64_t id, uint32_t *out, size_t out_len, float *size, size_t size_len) {
     enum { KEY = 1, MAIN = 2, FULLSCREEN = 4, ZOOMED = 16, OCCLUDED = 32 };
-    const zlx_win *w = win_at(id);
+    const zlx_win *w = any_at(id);
     if (!w || out_len < 5u || size_len < 3u) return 0;
     bool seen = w->mapped && !w->suspended;
     out[0] = zlx_pixels(w, w->w);
@@ -148,14 +152,14 @@ int32_t zui_lx_win_ask_close(uint64_t id) { zlx_win *w = win_at(id); if (!w) ret
 void zui_lx_win_automation(uint64_t id, uint32_t on) { zlx_win *w = win_at(id); if (w) w->scripted = on != 0u; }
 uint64_t zui_lx_display(void) { return (uint64_t)(uintptr_t)zlx.display; }
 
-// `cmd` as the menu knows it: 1 minimize, 2 zoom, 3 full screen.
-int32_t zui_lx_win_command(uint64_t id, uint32_t cmd) {
-    zlx_win *w = win_at(id);
+// `cmd` as the menu knows it: 1 minimize, 2 zoom, 3 full screen. `on`: 0 goes back from it, which a client of Wayland cannot do for 1.
+int32_t zui_lx_win_command(uint64_t id, uint32_t cmd, uint32_t on) {
+    zlx_win *w = any_at(id);
     if (!w) return WIN_FAILED;
     switch (cmd) {
-        case 1u: REQ(w->toplevel, xdg_toplevel_set_minimized); break;
-        case 2u: REQ(w->toplevel, w->maximized ? xdg_toplevel_unset_maximized : xdg_toplevel_set_maximized); break;
-        case 3u: if (w->fullscreen) REQ(w->toplevel, xdg_toplevel_unset_fullscreen); else REQ(w->toplevel, xdg_toplevel_set_fullscreen, NULL); break;
+        case 1u: if (!on) return WIN_UNAVAILABLE; REQ(w->toplevel, xdg_toplevel_set_minimized); break;
+        case 2u: REQ(w->toplevel, on ? xdg_toplevel_set_maximized : xdg_toplevel_unset_maximized); break;
+        case 3u: if (on) REQ(w->toplevel, xdg_toplevel_set_fullscreen, NULL); else REQ(w->toplevel, xdg_toplevel_unset_fullscreen); break;
         default: return WIN_UNAVAILABLE;
     }
     return WIN_OK;

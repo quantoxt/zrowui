@@ -191,7 +191,8 @@ pub struct WindowDesk<Win> {
 
 fn WindowDesk.new<Win>(move host: zrowui_host.Desk) -> WindowDesk<Win> { WindowDesk { host: move host, front: .None, quits: false, left: false, stays: false, natives: [] } }
 
-/// The number the functions `desktop_win_*` know an open window by, for what is not here. None in a test and where the system has no such functions.
+/// The number the functions `desktop_win_*` know an open window by, for what is not here: full screen is `desktop_win_command(id, 3u32, 1u32, ..)`,
+/// and `desktop_win_is_key(id)` says whether the person types in it. None in a test and where the system has no such functions.
 pub fn WindowDesk.native<Win: std.Eq>(d: WindowDesk<Win>, win: Win) -> Option<u64> {
     for n in d.natives { if n.0 == win { return .Some(n.1) } }
     .None

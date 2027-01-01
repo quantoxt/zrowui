@@ -806,6 +806,8 @@ static void linux_show(uint32_t win) { g_wins[win].w->mapped = true; }
 // The compositor tells no client where its window stands.
 static uint32_t linux_stand(uint32_t win, float place[4]) { (void)place; return g_wins[win].w->suspended ? 0u : ZH_STAND_SEEN; }
 
+static uint64_t linux_native(uint32_t win) { return zlx_id_of(g_wins[win].w); }
+
 static uint32_t linux_displays(float *rows, uint32_t cap) {
     zlx_display all[MAX_OUTPUTS];
     uint32_t n = zlx_displays(all, MAX_OUTPUTS);
@@ -882,7 +884,7 @@ static void linux_register_once(void) {
     static zh_system s = {
         .open = linux_open, .show = linux_show, .close = linux_close, .wait = linux_wait, .poll = linux_poll, .text = linux_text, .frames = linux_frames,
         .editor = linux_editor, .cursor = linux_cursor, .ground = linux_ground, .title = linux_title, .window_drag = linux_window_drag, .front = linux_front,
-        .stand = linux_stand, .displays = linux_displays, .ask = zlx_desktop_ask, .info = zlx_desktop_info, .wake = zlx_wake,
+        .stand = linux_stand, .displays = linux_displays, .native = linux_native, .ask = zlx_desktop_ask, .info = zlx_desktop_info, .wake = zlx_wake,
         .display = linux_display,
         .cpu_boot_enabled = linux_cpu_boot_enabled,
         .cpu_boot_present = linux_cpu_boot_present,

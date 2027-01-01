@@ -532,6 +532,8 @@ pub fn desktop_win_set_alpha(win_id: u64, alpha: f32, ms: u32) needs { zrowui_pl
     if std.os.target() is .MacOs { let _ = zrowui_platform_macos.win_set_alpha(win_id, alpha, ms) }
 }
 
+/// `cmd`: 1 minimized, 2 zoomed, 3 full screen; `arg` is 1 for it and 0 for back. The system may take a moment: `desktop_win_frame_state` says in its `flags` what
+/// is so, 4 for full screen and 16 for zoomed. On Linux there is no way back from minimized.
 pub fn desktop_win_command(
     win_id: u64,
     cmd: u32,
@@ -548,7 +550,7 @@ pub fn desktop_win_command(
     } else if std.os.target() is .Windows {
         return zrowui_platform_windows.win_command(win_id, cmd, arg, rx, ry, rw, rh)
     } else if std.os.target() is .Linux {
-        return DesktopLinuxC.win_command(win_id, cmd)
+        return DesktopLinuxC.win_command(win_id, cmd, arg)
     }
     DESKTOP_WIN_UNAVAILABLE
 }

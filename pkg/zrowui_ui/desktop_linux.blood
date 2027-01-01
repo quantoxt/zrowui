@@ -5,6 +5,7 @@
 //   the place of a window (`x` and `y` are 0, a place that is asked for is ignored), a window that comes to the front (`desktop_win_focus`),
 //   the pointer outside the app's windows (`desktop_pointer`, `desktop_win_under`), the opacity of a whole window (`desktop_win_set_alpha`),
 //   a panel that hangs from a tray or goes with the pointer (`DESKTOP_WIN_STYLE_PANEL`).
+// A window of `run_windows` answers only what asks of it (`desktop_win_frame_state`, `desktop_win_is_key`, `desktop_win_size`) and `desktop_win_command`.
 // Not written yet: a menu bar (`DesktopNativeMenu`), the guard of the main thread.
 namespace zrowui_ui
 
@@ -36,7 +37,7 @@ pub extern service DesktopLinuxC {
     @target(os: "linux")
     fn win_automation(id: u64, on: u32) = "zui_lx_win_automation"
     @target(os: "linux")
-    fn win_command(id: u64, cmd: u32) -> i32 = "zui_lx_win_command"
+    fn win_command(id: u64, cmd: u32, on: u32) -> i32 = "zui_lx_win_command"
     @target(os: "linux")
     fn win_synth(id: u64, words: [u32], at: [f32], chars: [u8]) -> i32 = "zui_lx_win_synth"
     @target(os: "linux")

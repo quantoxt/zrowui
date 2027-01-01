@@ -45,6 +45,8 @@ def build():
         ("zui_lx_win_show", None, [u64]), ("zui_lx_win_hide", None, [u64]), ("zui_lx_win_facts", i32, [u64, p, C.c_size_t, p, C.c_size_t]),
         ("zui_lx_win_apply", None, [u64, p, C.c_size_t, p, C.c_size_t, C.c_char_p, C.c_size_t, u32]),
         ("zui_lx_win_synth", i32, [u64, p, C.c_size_t, p, C.c_size_t, C.c_char_p, C.c_size_t]), ("zui_lx_win_automation", None, [u64, u32]),
+        ("zui_lx_win_command", i32, [u64, u32, u32]), ("zh_native", u64, [u32]), ("zh_open", i32, [C.c_char_p, C.c_size_t] + [u32] * 4 + [u64]), ("zh_show", None, [u32]),
+        ("zh_close", None, [u32]), ("zh_wait", i32, [u32]), ("zh_cpu_boot_present", i32, [u32, u32, p, C.c_size_t, u64, u32, p, C.c_size_t] + [p, C.c_size_t, u32, u32] * 2),
         ("zui_lx_win_ask_close", i32, [u64]), ("zui_lx_displays", u32, [p, C.c_size_t]),
     ]:
         f = getattr(lib, name)
@@ -259,4 +261,41 @@ while (rc := step(5000)) == 0:
     pass
 check(rc == 1 and 0.04 < time.monotonic() - t0 < 1.0, "which ends by itself")
 lib.zui_lx_loop_end(counts, 3)
+
+# A window of the host contract, which is what `run` and `run_windows` open.
+win = lib.zh_open(b"hosted", 6, 640, 400, 0x202020, 0, 0)
+check(win > 0, "a hosted window")
+nid = lib.zh_native(win)
+check(nid and facts(nid), "has a number that the functions for windows know it by")
+KEY, FULL, ZOOMED = 1, 4, 16
+
+
+def until(wanted, which):
+    """Draws and waits until these flags of the window are as wanted."""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 5:
+        out, _ = facts(nid)
+        lib.zh_cpu_boot_present(out[0], out[1], (C.c_float * 4)(0, 0, 0, 1), 4, 0, 0, None, 0, None, 0, 0, 0, None, 0, 0, 0)
+        lib.zh_show(win)
+        lib.zh_wait(50)
+        if facts(nid)[0][2] & which == wanted:
+            return True
+    return False
+
+
+check(until(KEY, KEY | FULL), "it has the keys, and is not in full screen")
+small = facts(nid)[1]
+for _ in range(2):
+    check(lib.zui_lx_win_command(nid, 3, 1) == 0 and until(FULL, FULL), "full screen, and asked again it stays there")
+check(facts(nid)[1][0] > small[0], "it is larger")
+for _ in range(2):
+    check(lib.zui_lx_win_command(nid, 3, 0) == 0 and until(0, FULL), "and back")
+check(facts(nid)[1] == small, "to the size it had")
+check(lib.zui_lx_win_command(nid, 2, 1) == 0 and until(ZOOMED, ZOOMED) and lib.zui_lx_win_command(nid, 2, 0) == 0 and until(0, ZOOMED), "zoomed and back")
+check(lib.zui_lx_win_command(nid, 1, 0) == -2, "Wayland has no way back from minimized")
+lib.zui_lx_win_destroy(nid)
+lib.zui_lx_win_hide(nid)
+check(facts(nid) and facts(nid)[0][4] == 1, "its life stays with the host")
+lib.zh_close(win)
+check(facts(nid) is None and lib.zh_native(win) == 0 and lib.zui_lx_win_command(nid, 3, 1) == -1, "closed, the number is that of no window")
 print(f"ok: {done} checks, on {os.environ['WAYLAND_DISPLAY']}")

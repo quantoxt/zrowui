@@ -145,6 +145,7 @@ bool zlx_hide(zlx_win *w);
 void zlx_raise(zlx_win *w);                           // before the others, with the keys, if the compositor lets it
 uint32_t zlx_display_of(const zlx_win *w);            // the id of the first display it is on, 0 for none
 uint32_t zlx_pixels(const zlx_win *w, uint32_t points);
+uint64_t zlx_id_of(const zlx_win *w);                 // linux_windows.c: what `zui_lx_win_*` know it by, never 0
 struct pollfd;
 enum { ZLX_TURN_LOST = -1, ZLX_TURN_INPUT = 1, ZLX_TURN_WOKEN = 2, ZLX_TURN_SIGNAL = 4 };
 // Sleeps until something comes, for `timeout_ms` at most, and hands it on. `more` are descriptors of the caller, looked at with the rest.
